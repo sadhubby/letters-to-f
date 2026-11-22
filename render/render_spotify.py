@@ -1,7 +1,7 @@
 import io
 import requests
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 from config import SPOTIFY_FONT_PATH
 
 def create_diagonal_gradient(width, height, colors):
@@ -75,8 +75,9 @@ def render_spotify_card(
     if album_art_url:
         try:
             resp = requests.get(album_art_url, timeout=5)
+            resp.raise_for_status()
             album_art = Image.open(io.BytesIO(resp.content)).convert("RGB")
-            album_art = album_art.resize((art_size, art_size))
+            album_art = ImageOps.fit(album_art, (art_size, art_size), method=Image.Resampling.LANCZOS)
             overlay.paste(album_art, (art_x, art_y))
         except Exception:
             draw.rectangle([art_x, art_y, art_x + art_size, art_y + art_size], fill=(35, 25, 55, 255))

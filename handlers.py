@@ -8,8 +8,26 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Greets the user when they open the bot."""
     await update.message.reply_text(
         "✨ Welcome to your Letters for Fiona, a poetry IG Bot!\n\n"
-        "Send me any poem for a single card, or add '-- Song Name' at the bottom to generate a 2-slide carousel!"
+        "Send me any poem for a single card.\n"
+        "For a carousel, add '-- Artist - Song' at the bottom.\n"
+        "You can also add '| album image URL' as a fallback."
     )
+
+def parse_song_fallback(song_input: str):
+    """Parses 'Artist - Song | image URL' from the text after '--'."""
+    parts = song_input.split("|", 1)
+    track_input = parts[0].strip()
+    album_art_url = parts[1].strip() if len(parts) == 2 else None
+
+    if " - " in track_input:
+        artist, title = track_input.split(" - ", 1)
+        artist = artist.strip()
+        title = title.strip()
+    else:
+        artist = "Unknown Artist"
+        title = track_input
+
+    return title or track_input, artist, album_art_url
 
 async def handle_poem(update: Update, context: ContextTypes.DEFAULT_TYPE):
     raw_text = update.message.text
@@ -20,7 +38,9 @@ async def handle_poem(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if "--" in raw_text:
         parts = raw_text.split("--", 1)
         poem_text = parts[0].strip()
-        song_query = parts[1].strip()
+        song_input = parts[1].strip()
+        song_query = song_input.split("|", 1)[0].strip()
+        fallback_title, fallback_artist, fallback_art_url = parse_song_fallback(song_input)
 
         await update.message.reply_text(f"🎨 Rendering 2-slide carousel (Poem + '{song_query}')...")
 
@@ -32,9 +52,11 @@ async def handle_poem(update: Update, context: ContextTypes.DEFAULT_TYPE):
             title, artist, album_art_url = fetch_track_info(song_query)
             
             if not title:
-                title = song_query
-                artist = "Unknown Artist"
-                album_art_url = None
+                title = fallback_title
+                artist = fallback_artist
+                album_art_url = fallback_art_url
+            elif not album_art_url:
+                album_art_url = fallback_art_url
 
             # Slide 2: Spotify Track Card
             slide2_stream = render_spotify_card(

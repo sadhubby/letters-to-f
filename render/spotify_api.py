@@ -7,6 +7,9 @@ SPOTIFY_CLIENT_ID = os.getenv("SPOTIFY_CLIENT_ID")
 SPOTIFY_CLIENT_SECRET = os.getenv("SPOTIFY_CLIENT_SECRET")
 
 def get_spotify_token():
+    if not SPOTIFY_CLIENT_ID or not SPOTIFY_CLIENT_SECRET:
+        return None
+
     auth_str = f"{SPOTIFY_CLIENT_ID}:{SPOTIFY_CLIENT_SECRET}"
     b64_auth_str = base64.b64encode(auth_str.encode()).decode()
     
@@ -18,7 +21,15 @@ def get_spotify_token():
     data = {"grant_type": "client_credentials"}
     
     response = httpx.post(url, headers=headers, data=data)
-    return response.json().get("access_token")
+    if not response.is_success:
+        print(f"Spotify token request failed: HTTP {response.status_code}")
+        return None
+
+    try:
+        return response.json().get("access_token")
+    except (ValueError, TypeError):
+        print("Spotify token request returned a non-JSON response")
+        return None
 
 def fetch_track_info(query: str):
     """Searches Spotify for a track and returns title, artist, and album art URL."""
@@ -31,7 +42,15 @@ def fetch_track_info(query: str):
     params = {"q": query, "type": "track", "limit": 1}
 
     response = httpx.get(url, headers=headers, params=params)
-    data = response.json()
+    if not response.is_success:
+        print(f"Spotify search failed: HTTP {response.status_code}")
+        return None, None, None
+
+    try:
+        data = response.json()
+    except (ValueError, TypeError):
+        print("Spotify search returned a non-JSON response")
+        return None, None, None
 
     items = data.get("tracks", {}).get("items", [])
     if not items:
